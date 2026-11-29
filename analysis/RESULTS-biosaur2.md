@@ -288,9 +288,83 @@ Two smaller points:
   cysteine carbamidomethylation, so mass errors must be computed on
   peptides without C.
 
+### Ion mobility and the instrument's precursor in candidate assignment
+
+Most of step 2 is short feature spans. biosaur2's features span a median of
+0.26 min. For 15.6% of the spectra the raw search identifies, a feature
+with the instrument's precursor m/z and charge exists, but its span misses
+the spectrum. For 1.9%, the instrument gave no charge, and for 0.4% there
+is no such feature at all.
+
+Commit 03a4160 adds two options:
+- **`--precursor-im-tol`** makes a spectrum's candidates agree with its
+  1/K0 as well.
+- **`--instrument-precursor-rt-tol`** applies when no candidate has the
+  instrument's charge and m/z (20 ppm). It adds the feature that has them
+  and lies closest in retention time, at most this many minutes outside its
+  span. Failing that, it adds the instrument's precursor itself, which only
+  places the spectrum in clustering.
+
+The im03 run was repeated with `--precursor_im_tol 0.05
+--instrument_precursor_rt_tol 0.5` (`chain12.sh`; image
+`localhost/quandenser:p4c`):
+
+| | im03 | im03 + both options |
+|---|---:|---:|
+| Quandenser wall time | 10,545 s | 7,942 s |
+| consensus spectra | 2,011,165 | 989,888 |
+| of which charge 1 | 24.2% | 2.8% |
+| PSMs at 1% FDR | 101,836 | 96,018 |
+| consensus spectra identified | 5.1% | 9.7% |
+| distinct peptides | 35,158 | 33,030 |
+| identified feature groups | 32,856 | 30,884 |
+| quantified in all 6 runs | 20,402 | 16,540 |
+| human / yeast / E. coli A/B | −0.17 / +1.01 / −2.39 | −0.16 / +1.01 / −2.37 |
+
+| A_Alpha_01 | im03 | im03 + both options |
+|---|---:|---:|
+| consensus carries true precursor | 55.2% | 54.4% |
+| cluster identified | 29.5% | 28.8% |
+| of raw IDs: cluster identified | 72.5% | 71.4% |
+
+Half as many consensus spectra are written, and twice as many of them are
+identified. The identifications themselves do not rise. One reason is that
+the same spectrum-to-feature links also feed the retention-time alignment
+(`MaRaClusterIO::parseClustersForRTimePairs`), and the alignment got worse:
+- **Alignment rmse.** Quandenser's alignment rmse rose for every run pair
+  involving B_Alpha_01, for example from 1.55 to 1.92 for A_Beta_01 vs
+  B_Alpha_01.
+- **Matching.** One of the first feature-matching steps failed: Percolator
+  found no positives in its initial direction and kept 769 links where im03
+  had kept 48,114. That pair's links are therefore missing, which is likely
+  part of why fewer peptides are quantified in all six runs.
+
+`benchmark/pasef_rtpairs.py` rebuilds the retention-time pairs for
+A_Gamma_01 vs B_Alpha_01 from the spectrum-to-feature maps:
+
+| A_Gamma_01 vs B_Alpha_01 | pairs | robust sd | 90th / 99th percentile \|residual\| |
+|---|---:|---:|---:|
+| im03 | 4,760,221 | 0.26 min | 0.74 / 16.5 min |
+| new, features covering the spectrum | 1,692,181 | 0.25 min | 1.57 / 34.4 min |
+| new, pairs with a fallback feature | 104,182 | 0.72 min | 13.5 / 76.2 min |
+
+Two things are visible:
+- **Fallback features add wrong pairs.** They are 2.4% of links but give
+  pairs far off the alignment.
+- **The ion-mobility filter removes good pairs.** Pairs fall by 64%. These
+  are mostly co-isolated ions, which are real retention-time anchors, so
+  outliers make up more of what remains.
+
+(Feature spans are single precision. Comparing them with spectrum times in
+double precision wrongly flags 5.8% of links as missing their spectrum.)
+
+The chunked search (`search.sh`, 50,000 spectra per Tide call) peaked at
+13 GB for Tide and 13 GB for Percolator.
+
 ### Next
 
-1. Use ion mobility when assigning precursor candidates to MS2 spectra, and
-   fall back on the instrument's precursor when no feature matches it.
+1. Keep the retention-time alignment on the original candidates, and apply
+   the new candidate rules only to the clustering that makes the consensus
+   spectra. Then measure the effect of the rules alone.
 2. Search with one missed cleavage and Met oxidation. The index here allows
    neither, whereas the dataset paper allowed one missed cleavage.
