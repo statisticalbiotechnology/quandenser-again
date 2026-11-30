@@ -162,6 +162,12 @@ lies closest in retention time, at most 0.5 min outside its span, or else
 the instrument's precursor itself, which only places the spectrum in
 clustering.
 
+Both options apply to the clustering that makes consensus spectra and to
+the links from features to those clusters. The retention-time alignment
+keeps every feature whose span covers a spectrum: on PXD028735, applying the
+options there as well removed two thirds of its retention-time pairs and
+made it worse.
+
 ## What you get
 
 ```

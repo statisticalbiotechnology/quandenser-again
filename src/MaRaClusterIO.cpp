@@ -101,7 +101,8 @@ maracluster::ScanId MaRaClusterIO::parseClusterRow(std::string& line,
 void MaRaClusterIO::parseClustersForConsensusMerge(std::istream& dataStream, 
     maracluster::SpectrumFileList& fileList, 
     SpectrumToPrecursorMap& spectrumToPrecursorMap,
-    std::map<maracluster::ScanId, std::vector<int> >& featureToSpectrumCluster) {
+    std::map<maracluster::ScanId, std::vector<int> >& featureToSpectrumCluster,
+    const std::vector<size_t>& numOriginalFeatures) {
   std::string clusterLine;
   size_t clusterIdx = 1;
   if (Globals::VERB > 1) {
@@ -113,6 +114,10 @@ void MaRaClusterIO::parseClustersForConsensusMerge(std::istream& dataStream,
       DinosaurFeatureList::const_iterator ftIt;
       for (ftIt = spectrumToPrecursorMap.getBegin(spectrumId); 
            ftIt != spectrumToPrecursorMap.getEnd(spectrumId); ++ftIt) {
+        if (!numOriginalFeatures.empty() && 
+            static_cast<size_t>(ftIt->featureIdx) >= numOriginalFeatures.at(ftIt->fileIdx)) {
+          continue;
+        }
         featureToSpectrumCluster[maracluster::ScanId(ftIt->fileIdx, ftIt->featureIdx)].push_back(clusterIdx);
       }
     } else {

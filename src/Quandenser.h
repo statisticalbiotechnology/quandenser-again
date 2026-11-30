@@ -83,7 +83,8 @@ class Quandenser {
     std::vector<DinosaurFeatureList>& allFeatures,
     std::string& clusterFilePath,
     SpectrumToPrecursorMap& spectrumToPrecursorMap,
-    const std::string& tmpFilePrefixAlign);
+    const std::string& tmpFilePrefixAlign,
+    float precursorIonMobilityTol, float instrumentPrecursorRTimeTol);
   
   void loadAllFeatures(const std::string& tmpFilePrefixAlign,
     std::vector<DinosaurFeatureList>& allFeatures);

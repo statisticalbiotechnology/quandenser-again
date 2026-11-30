@@ -38,10 +38,15 @@ class MaRaClusterIO {
     maracluster::SpectrumFileList& fileList, 
     SpectrumToPrecursorMap& spectrumToPrecursorMap, 
     RTimePairs& rTimePairs);
+  /* links each feature to the clusters of the spectra it is a precursor
+     candidate of; with numOriginalFeatures non-empty, only features with a
+     featureIdx below numOriginalFeatures[fileIdx], i.e. not ones added by
+     matching between runs */
   static void parseClustersForConsensusMerge(std::istream& dataStream, 
     maracluster::SpectrumFileList& fileList, 
     SpectrumToPrecursorMap& spectrumToPrecursorMap,
-    std::map<maracluster::ScanId, std::vector<int> >& featureToSpectrumClusterIdxMap);
+    std::map<maracluster::ScanId, std::vector<int> >& featureToSpectrumClusterIdxMap,
+    const std::vector<size_t>& numOriginalFeatures = std::vector<size_t>());
   
   static void setPrecursorTolerance(int ppm) {
     precursorTolerancePpm_ = ppm;

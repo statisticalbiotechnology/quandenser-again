@@ -174,11 +174,11 @@ bool Quandenser::parseOptions(int argc, char **argv) {
       "double");
   cmd.defineOption(Option::NO_SHORT_OPT,
       "precursor-im-tol",
-      "Ion mobility (1/K0) tolerance between an MS2 spectrum and the features taken as its precursor candidates, for spectra that report ion mobility and feature files with an ionMobility column; 0 ignores ion mobility (default: 0.0).",
+      "Ion mobility (1/K0) tolerance between an MS2 spectrum and the features taken as its precursor candidates, for spectra that report ion mobility and feature files with an ionMobility column. Applies to the clustering that makes consensus spectra, not to the retention-time alignment; 0 ignores ion mobility (default: 0.0).",
       "double");
   cmd.defineOption(Option::NO_SHORT_OPT,
       "instrument-precursor-rt-tol",
-      "When none of an MS2 spectrum's precursor candidates has the charge and m/z (within 20 ppm) of the precursor the instrument selected, add the feature that has them and whose retention-time span lies closest to the spectrum, at most this many minutes away, or else the instrument's precursor itself; the latter only places the spectrum in clustering and reaches no feature group. Unset adds neither (default: unset).",
+      "When none of an MS2 spectrum's precursor candidates has the charge and m/z (within 20 ppm) of the precursor the instrument selected, add the feature that has them and whose retention-time span lies closest to the spectrum, at most this many minutes away, or else the instrument's precursor itself; the latter only places the spectrum in clustering and reaches no feature group. Applies to the clustering that makes consensus spectra, not to the retention-time alignment. Unset adds neither (default: unset).",
       "double");
   cmd.defineOption(Option::NO_SHORT_OPT,
       "align-max-train",
@@ -418,7 +418,8 @@ void Quandenser::runMaRaCluster(const std::string& maRaClusterSubFolder,
     std::vector<DinosaurFeatureList>& allFeatures,
     std::string& clusterFilePath,
     SpectrumToPrecursorMap& spectrumToPrecursorMap,
-    const std::string& tmpFilePrefixAlign) {
+    const std::string& tmpFilePrefixAlign,
+    float precursorIonMobilityTol, float instrumentPrecursorRTimeTol) {
   std::vector<std::string> maraclusterArgs = maraclusterArgs_;
   boost::filesystem::path maraclusterFolder(outputFolder_);
   maraclusterFolder /= maRaClusterSubFolder;
@@ -428,7 +429,7 @@ void Quandenser::runMaRaCluster(const std::string& maRaClusterSubFolder,
   
   std::string spectrumOutputFile = ""; /* Not needed here */
   MaRaClusterAdapter maraclusterAdapter(allFeatures, spectrumToPrecursorMap, spectrumOutputFile,
-      precursorIonMobilityTol_, instrumentPrecursorRTimeTol_);
+      precursorIonMobilityTol, instrumentPrecursorRTimeTol);
   maraclusterAdapter.parseOptions(maraclusterArgs);
   
   boost::filesystem::path spectrumToPrecursorFilePath(maraclusterFolder);
@@ -680,6 +681,12 @@ int Quandenser::run() {
     }
   }  
   
+  /* features added later by matching between runs get higher featureIdx */
+  std::vector<size_t> numOriginalFeatures;
+  for (size_t i = 0; i < allFeatures.size(); ++i) {
+    numOriginalFeatures.push_back(allFeatures.at(i).size());
+  }
+  
   std::string tmpFilePrefixAlign = "";
   if (useTempFiles_) {
     boost::filesystem::path tmpFileFolder(rootPath);
@@ -707,12 +714,18 @@ int Quandenser::run() {
    
   /* spectrumToPrecursorMap: 
        filled by runMaRaCluster(); 
-       consumed by MaRaClusterIO::parseClustersForRTimePairs() */
+       consumed by MaRaClusterIO::parseClustersForRTimePairs()
+     The retention-time alignment uses every feature that can be a spectrum's
+     precursor: --precursor-im-tol and --instrument-precursor-rt-tol apply
+     only to the clustering in step 6. On dda-PASEF data the ion-mobility
+     filter removes good retention-time pairs from co-isolated ions, and the
+     instrument's precursor features, taken from outside the spectrum's
+     retention time, add wrong ones. */
   SpectrumToPrecursorMap spectrumToPrecursorMap(fileList.size());
   std::string maraclusterSubFolder = "maracluster";
   std::string clusterFilePath;
   runMaRaCluster(maraclusterSubFolder, fileList, allFeatures, clusterFilePath, 
-      spectrumToPrecursorMap, tmpFilePrefixAlign);
+      spectrumToPrecursorMap, tmpFilePrefixAlign, 0.0f, -1.0f);
   
   /*****************************************************************************  
     Step 3: Create minimum spanning tree of alignments
@@ -722,6 +735,7 @@ int Quandenser::run() {
   std::ifstream fileStream(clusterFilePath.c_str(), ios::in);
   MaRaClusterIO::parseClustersForRTimePairs(fileStream, fileList, 
       spectrumToPrecursorMap, alignRetention.getRTimePairsRef());
+  spectrumToPrecursorMap = SpectrumToPrecursorMap(fileList.size());
   
   alignRetention.getAlignModelsTree();
   
@@ -781,7 +795,8 @@ int Quandenser::run() {
   
   /*****************************************************************************  
     Step 6: Run MaRaCluster again, now with newly discovered features from
-            targeted Dinosaur runs
+            targeted Dinosaur runs, and with the precursor candidates chosen
+            by --precursor-im-tol and --instrument-precursor-rt-tol
    ****************************************************************************/
   
   std::string maraclusterSubFolderExtraFeatures = "maracluster_extra_features";
@@ -789,7 +804,7 @@ int Quandenser::run() {
   SpectrumToPrecursorMap spectrumToPrecursorMapExtraFeatures(fileList.size());
   runMaRaCluster(maraclusterSubFolderExtraFeatures, fileList, allFeatures, 
       clusterFilePathExtraFeatures, spectrumToPrecursorMapExtraFeatures, 
-      tmpFilePrefixAlign);  
+      tmpFilePrefixAlign, precursorIonMobilityTol_, instrumentPrecursorRTimeTol_);
       
   /*****************************************************************************  
     Step 7: Keep top 3 consensus spectra per feature group based on 
@@ -797,15 +812,14 @@ int Quandenser::run() {
    ****************************************************************************/
   
   std::map<FeatureId, std::vector<int> > featureToSpectrumCluster; 
+  /* Features found by matches-between-runs are left out: linking spectra to
+     them too seems to (slightly) lower specificity. With neither option set,
+     this gives the links of step 2's map. */
   std::ifstream fileStreamExtraFeatures(clusterFilePathExtraFeatures.c_str(), ios::in);
   MaRaClusterIO::parseClustersForConsensusMerge(fileStreamExtraFeatures, 
-      fileList, spectrumToPrecursorMap, featureToSpectrumCluster);
-  /* this would also link spectra to features found by matches-between-runs,
-     but it seems to (slightly) lower specificity
-  MaRaClusterIO::parseClustersForConsensusMerge(fileStreamExtraFeatures, 
-      fileList, spectrumToPrecursorMapExtraFeatures, 
-      featureToSpectrumCluster); 
-  */
+      fileList, spectrumToPrecursorMapExtraFeatures, featureToSpectrumCluster,
+      numOriginalFeatures);
+  spectrumToPrecursorMapExtraFeatures = SpectrumToPrecursorMap(fileList.size());
   
   if (useTempFiles_) {
     loadAllFeatures(tmpFilePrefixAlign, allFeatures);
@@ -836,8 +850,6 @@ int Quandenser::run() {
      features and maps above; on long timsTOF runs they hold gigabytes. */
   std::vector<DinosaurFeatureList>().swap(allFeatures);
   std::map<FeatureId, std::vector<int> >().swap(featureToSpectrumCluster);
-  spectrumToPrecursorMap = SpectrumToPrecursorMap(fileList.size());
-  spectrumToPrecursorMapExtraFeatures = SpectrumToPrecursorMap(fileList.size());
 #ifdef __GLIBC__
   malloc_trim(0); /* hand the freed memory back to the system */
 #endif
