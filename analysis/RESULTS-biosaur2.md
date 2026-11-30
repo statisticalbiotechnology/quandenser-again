@@ -361,10 +361,51 @@ double precision wrongly flags 5.8% of links as missing their spectrum.)
 The chunked search (`search.sh`, 50,000 spectra per Tide call) peaked at
 13 GB for Tide and 13 GB for Percolator.
 
+#### The options in the consensus clustering only
+
+Commit 66cb8da applies both options only to the second MaRaCluster run,
+whose clusters make the consensus spectra, and to the links from features to
+those clusters. The first run, whose links give the retention-time pairs,
+keeps the original candidates. With neither option set the output is
+unchanged: the feature groups and consensus spectra are byte-identical on
+the test profile, and on two PXD002370 runs with the targeted search on.
+
+The same im03 settings were rerun with both options (`chain13.sh`; image
+`localhost/quandenser:p4d`). Its alignment and feature matching are
+identical to im03's, so the difference below is the candidate rules alone:
+
+| | im03 | options everywhere | options in consensus clustering |
+|---|---:|---:|---:|
+| Quandenser wall time | 10,545 s | 7,942 s | 8,582 s |
+| consensus spectra | 2,011,165 | 989,888 | 1,143,478 |
+| of which charge 1 | 24.2% | 2.8% | 3.4% |
+| PSMs at 1% FDR | 101,836 | 96,018 | 105,828 |
+| consensus spectra identified | 5.1% | 9.7% | 9.3% |
+| distinct peptides | 35,158 | 33,030 | 36,408 |
+| identified feature groups | 32,856 | 30,884 | 34,076 |
+| quantified in all 6 runs | 20,402 | 16,540 | 20,588 |
+| human / yeast / E. coli A/B | −0.17 / +1.01 / −2.39 | −0.16 / +1.01 / −2.37 | −0.17 / +1.00 / −2.39 |
+
+| A_Alpha_01 | im03 | options everywhere | options in consensus clustering |
+|---|---:|---:|---:|
+| consensus carries true precursor | 55.2% | 54.4% | 59.9% |
+| cluster identified | 29.5% | 28.8% | 30.8% |
+| of raw IDs: cluster identified | 72.5% | 71.4% | 76.2% |
+
+Applied to the consensus clustering alone, the options write 43% fewer
+consensus spectra and identify 4% more PSMs, 3.6% more distinct peptides and
+3.7% more feature groups. The number quantified in all six runs is about
+the same, and the ratios are unchanged.
+
+The pipeline publishes the first run's clusters
+(`maracluster/Quandenser.clusters_p5.tsv`). The consensus scan numbers refer
+to the second run's clusters, which now differ from the first run's, so the
+A_Alpha_01 trace uses the second run's file from the work directory. They
+also differ whenever the targeted search is on.
+
 ### Next
 
-1. Keep the retention-time alignment on the original candidates, and apply
-   the new candidate rules only to the clustering that makes the consensus
-   spectra. Then measure the effect of the rules alone.
+1. Run each option alone in the consensus clustering to see which one gives
+   the gain.
 2. Search with one missed cleavage and Met oxidation. The index here allows
    neither, whereas the dataset paper allowed one missed cleavage.
