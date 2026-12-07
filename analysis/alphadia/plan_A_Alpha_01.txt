@@ -1,0 +1,13 @@
+# start end neighbour lag_lo lag_hi (minutes of the DIA run)
+# 85-100 was searched first with a library digested by trypsin/P; it is
+# redone last with the Keil-rule library.
+100 115 A_Alpha_01_85-100.trypsinP 95 100
+70 85 A_Alpha_01_85-100.trypsinP 85 90
+115 130 A_Alpha_01_100-115 110 115
+55 70 A_Alpha_01_70-85 70 75
+130 145 A_Alpha_01_115-130 125 130
+40 55 A_Alpha_01_55-70 55 60
+25 40 A_Alpha_01_40-55 40 45
+10 25 A_Alpha_01_25-40 25 30
+0 10 A_Alpha_01_10-25 10 15
+85 100 A_Alpha_01_85-100.trypsinP 85 100

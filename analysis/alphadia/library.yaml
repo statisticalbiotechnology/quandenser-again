@@ -1,0 +1,21 @@
+# Predicted HYE library in the search space of the dda-PASEF Tide index
+# (analysis/benchmark/search.sh): trypsin, no missed cleavages, fixed
+# carbamidomethyl-C, no variable modifications; diaPASEF m/z range 400-1200.
+# alphabase's 'trypsin' cleaves before proline as well, so peptides with K or R
+# before P count as missed cleavages and are left out (12% of the peptides
+# identified in the DDA runs); 'trypsin_not_p' is Tide's trypsin.
+general:
+  thread_count: 4
+  use_gpu: true
+library_prediction:
+  enabled: true
+  enzyme: trypsin_not_p
+  fixed_modifications: 'Carbamidomethyl@C'
+  variable_modifications: ''
+  max_var_mod_num: 0
+  missed_cleavages: 0
+  precursor_len: [7, 35]
+  precursor_charge: [2, 4]
+  precursor_mz: [400, 1200]
+  fragment_mz: [100, 1700]
+  instrument: timsTOF

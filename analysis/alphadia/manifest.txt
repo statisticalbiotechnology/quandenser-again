@@ -1,0 +1,6 @@
+LFQ_timsTOFPro_diaPASEF_Condition_A_Sample_Alpha_01.d.zip 21741569582 https://ftp.pride.ebi.ac.uk/pride/data/archive/2022/02/PXD028735/LFQ_timsTOFPro_diaPASEF_Condition_A_Sample_Alpha_01.d.zip A_Alpha_01
+LFQ_timsTOFPro_diaPASEF_Condition_A_Sample_Beta_01.d.zip 22054332331 https://ftp.pride.ebi.ac.uk/pride/data/archive/2022/02/PXD028735/LFQ_timsTOFPro_diaPASEF_Condition_A_Sample_Beta_01.d.zip A_Beta_01
+LFQ_timsTOFPro_diaPASEF_Condition_A_Sample_Gamma_01.d.zip 22044620571 https://ftp.pride.ebi.ac.uk/pride/data/archive/2022/02/PXD028735/LFQ_timsTOFPro_diaPASEF_Condition_A_Sample_Gamma_01.d.zip A_Gamma_01
+LFQ_timsTOFPro_diaPASEF_Condition_B_Sample_Alpha_01.d.zip 21794692425 https://ftp.pride.ebi.ac.uk/pride/data/archive/2022/02/PXD028735/LFQ_timsTOFPro_diaPASEF_Condition_B_Sample_Alpha_01.d.zip B_Alpha_01
+LFQ_timsTOFPro_diaPASEF_Condition_B_Sample_Beta_01.d.zip 21553872619 https://ftp.pride.ebi.ac.uk/pride/data/archive/2022/02/PXD028735/LFQ_timsTOFPro_diaPASEF_Condition_B_Sample_Beta_01.d.zip B_Beta_01
+LFQ_timsTOFPro_diaPASEF_Condition_B_Sample_Gamma_01.d.zip 21525991229 https://ftp.pride.ebi.ac.uk/pride/data/archive/2022/02/PXD028735/LFQ_timsTOFPro_diaPASEF_Condition_B_Sample_Gamma_01.d.zip B_Gamma_01

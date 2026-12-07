@@ -1,0 +1,15 @@
+# alphaDIA 2.5.0 search of a diaPASEF slice against the predicted HYE library.
+# Tolerances as in the alphaDIA paper's timsTOF searches.
+general:
+  thread_count: 4
+  use_gpu: true
+search:
+  target_ms1_tolerance: 15
+  target_ms2_tolerance: 15
+  # The default 'rust' backend stops on timsTOF data ("Rust backend does not
+  # support TimsTOF data yet").
+  extraction_backend: python
+# The library is cut to the slice by slice_library.py, with RTs mapped to the
+# slice (RT model fine-tuned on the DDA run, tune_rt.py, plus the DIA run's lag
+# behind it), so alphaDIA's initial RT window of half the gradient (here 7.5
+# min) applies.
