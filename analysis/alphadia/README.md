@@ -78,14 +78,36 @@ The MS1 profiles of the first three isotopes are kept on the same grid.
 
 ## Results
 
-A_Alpha_01, 85-100 min, library digested with alphabase's `trypsin`, which
-also cleaves before proline (so 12% of the DDA-identified peptides, those with
-K or R before P, were missing): 11,663 precursors (10,321 peptides) and 5,231
-protein groups at 1% FDR. Of the 5,754 precursors the DDA run identified in the
-same window (after the 4.3-min lag), 65% were found; 92% of those in the
-library. The patches: 11,990 targets, 11.7 alphaDIA fragments and 52
-unannotated rows per precursor; the summed fragment signal is centred within
-1 scan and 0.2 cycles.
+A_Alpha_01, 85-100 min, first with a library digested by alphabase's
+`trypsin`, which also cleaves before proline (so 12% of the DDA-identified
+peptides, those with K or R before P, were missing): 11,663 precursors
+(10,321 peptides) and 5,231 protein groups at 1% FDR. Of the 5,754 precursors
+the DDA run identified in the same window (after the 4.3-min lag), 65% were
+found; 92% of those in the library. The patches: 11,990 targets, 11.7
+alphaDIA fragments and 52 unannotated rows per precursor; the summed fragment
+signal is centred within 1 scan and 0.2 cycles.
+
+All of A_Alpha_01 with the Keil-rule library (`run_slices.sh`, 7-8 Dec
+2026); precursors and protein groups at 1% FDR, as alphaDIA reports them, and
+patches (targets at q <= 0.01):
+
+| slice (min) | lag (min) | library | precursors | proteins | patches | search | peak RSS |
+|---|---|---|---|---|---|---|---|
+| 25-40 | 2.80 | 172,402 | 4,269 | 2,874 | 4,401 | 1:22 | 7.2 GB |
+| 40-55 | 3.29 | 217,317 | 8,935 | 4,752 | 9,165 | 1:37 | 10.4 GB |
+| 55-70 | 3.75 | 270,130 | 11,869 | 5,554 | 12,172 | 1:41 | 11.6 GB |
+| 70-85 | 4.06 | 317,002 | 11,849 | 5,306 | 12,277 | 2:10 | 14.4 GB |
+| 85-100 | 4.32 | 333,445 | 12,897 | 5,531 | 13,270 | 3:29 | 13.9 GB |
+| 100-115 | 4.63 | 288,723 | 11,719 | 5,163 | 11,976 | 2:34 | 12.2 GB |
+| 115-130 | 5.24 | 212,976 | 10,778 | 5,047 | 11,063 | 4:06 | 12.2 GB |
+| 130-145 | 5.91 | 234,071 | 4,969 | 2,550 | 5,155 | 1:39 | 8.4 GB |
+
+79,479 patches in all, from 19 h of searching. The new library adds 11% of
+precursors at 85-100 and 13% of those shared with the DDA run (4,418 against
+3,922). The first 25 min hold almost no peptides: 0.03 G events, and 75 of
+the DDA run's identifications; alphaDIA stops on 10-25 with too few
+identifications to calibrate. The lag behind the DDA run grows from 2.8 to
+5.9 min along the gradient.
 
 ## Encoder sketch: which ions of a patch belong to the precursor
 

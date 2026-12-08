@@ -1,6 +1,9 @@
 # start end neighbour lag_lo lag_hi (minutes of the DIA run)
 # 85-100 was searched first with a library digested by trypsin/P; it is
-# redone last with the Keil-rule library.
+# redone last with the Keil-rule library. The first 25 min hold almost no
+# peptides (0.03 G events; the DDA run identified 75 precursors there):
+# alphaDIA stops on 10-25 with too few identifications to calibrate, and the
+# library cut for 0-10 is empty.
 100 115 A_Alpha_01_85-100.trypsinP 95 100
 70 85 A_Alpha_01_85-100.trypsinP 85 90
 115 130 A_Alpha_01_100-115 110 115
