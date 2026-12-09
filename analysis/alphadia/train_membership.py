@@ -12,13 +12,15 @@ Training labels (patch_labels.py): category 1, the fragments alphaDIA scored,
 against category 0, the ions explained by no ion of the peptide. Categories 2
 (other b/y ions) and 3 (a ions, losses, precursor) are left out of training
 and used to test whether the model finds fragments alphaDIA did not use.
-Precursors are split by peptide sequence, 80/10/10.
+Precursors are split by peptide sequence, 80/10/10. Several label dirs (for
+example one per retention-time slice) are pooled; test scores are also given
+per dir.
 
 Baselines: correlation of the ion's RT and IM profiles with those of the
 monoisotopic MS1 peak, and a gradient-boosted classifier on m/z features
 alone.
 
-    train_membership.py <label dir> <out_dir> [--no-mz] [--epochs 15]
+    train_membership.py <label dir>... <out_dir> [--no-mz] [--epochs 15]
 """
 import argparse
 import json
@@ -35,7 +37,7 @@ from torch import nn
 
 def parse():
     ap = argparse.ArgumentParser()
-    ap.add_argument('data')
+    ap.add_argument('data', nargs='+')
     ap.add_argument('out')
     ap.add_argument('--no-mz', action='store_true')
     ap.add_argument('--epochs', type=int, default=15)
@@ -45,12 +47,19 @@ def parse():
 
 
 class Data:
-    def __init__(self, d):
-        self.patches = np.load(os.path.join(d, 'patches.npy'), mmap_mode='r')
-        self.ms1 = np.load(os.path.join(d, 'ms1.npy'))
-        self.lab = np.load(os.path.join(d, 'labels.npy'))
-        self.mz = np.load(os.path.join(d, 'ion_mz.npy'))
-        self.meta = pd.read_parquet(os.path.join(d, 'meta.parquet'))
+    def __init__(self, dirs):
+        self.patches = [np.load(os.path.join(d, 'patches.npy'), mmap_mode='r') for d in dirs]
+        self.start = np.cumsum([0] + [len(p) for p in self.patches])
+        self.ms1 = np.concatenate([np.load(os.path.join(d, 'ms1.npy')) for d in dirs])
+        self.lab = np.concatenate([np.load(os.path.join(d, 'labels.npy')) for d in dirs])
+        self.mz = np.concatenate([np.load(os.path.join(d, 'ion_mz.npy')) for d in dirs])
+        meta = []
+        for d in dirs:
+            m = pd.read_parquet(os.path.join(d, 'meta.parquet'))
+            m['source'] = os.path.basename(os.path.normpath(d)).removesuffix('.train')
+            meta.append(m)
+        self.meta = pd.concat(meta, ignore_index=True)
+        assert len(self.meta) == len(self.lab) == len(self.ms1) == self.start[-1]
         col = 'mz_calibrated' if 'mz_calibrated' in self.meta.columns else 'mz_library'
         self.pmz = self.meta[col].values.astype(np.float32)
         self.charge = self.meta['charge'].values.astype(np.int64)
@@ -66,9 +75,14 @@ class Data:
         p = self.meta['sequence'].map(part).values
         return [np.flatnonzero(p == k) for k in range(3)]
 
+    def rows(self, idx):
+        """Patches of the sorted indices idx, from the dirs' memory maps."""
+        f = np.searchsorted(self.start, idx, side='right') - 1
+        return np.concatenate([np.asarray(self.patches[k][idx[f == k] - self.start[k]]) for k in np.unique(f)])
+
     def batch(self, idx, device):
         idx = np.sort(idx)
-        x = torch.from_numpy(np.asarray(self.patches[idx])).to(device).float()   # (b, ions, S, R)
+        x = torch.from_numpy(self.rows(idx)).to(device).float()                  # (b, ions, S, R)
         m = torch.from_numpy(self.ms1[idx]).to(device).float()                    # (b, 3, S, R)
         mz = torch.from_numpy(self.mz[idx]).to(device)
         pmz = torch.from_numpy(self.pmz[idx]).to(device)
@@ -146,7 +160,7 @@ def ms1_correlation(data, idx, S=24, R=8):
     out = np.zeros(data.lab[idx].shape, np.float32)
     for k in range(0, len(idx), 256):
         sl = np.sort(idx[k:k + 256])
-        x = np.expm1(np.asarray(data.patches[sl], np.float32))
+        x = np.expm1(data.rows(sl).astype(np.float32))
         m = np.expm1(data.ms1[sl, :1].astype(np.float32))
         rt = corr(x[:, :, S - 8:S + 9].sum(2), m[:, :, S - 8:S + 9].sum(2))
         im = corr(x[:, :, :, R - 3:R + 4].sum(3), m[:, :, :, R - 3:R + 4].sum(3))
@@ -204,8 +218,14 @@ def main():
     net.load_state_dict(torch.load(os.path.join(o.out, 'model.pt')))
     pt = predict(net, data, te, device)
     lt = data.lab[te]
-    res = {'model': scores(lt, pt), 'ms1_correlation': scores(lt, ms1_correlation(data, te)),
+    pc = ms1_correlation(data, te)
+    res = {'model': scores(lt, pt), 'ms1_correlation': scores(lt, pc),
            'mz_only': scores(lt, mz_baseline(data, tr, te))}
+    src = data.meta['source'].values[te]
+    if len(set(src)) > 1:
+        res['by_source'] = {s: {'precursors': int((src == s).sum()), 'model': scores(lt[src == s], pt[src == s]),
+                                'ms1_correlation': scores(lt[src == s], pc[src == s])}
+                            for s in pd.unique(src)}
     # pseudo-spectra at p > 0.5: ions kept per precursor and what explains them
     keep = (pt > 0.5) & (lt >= 0)
     res['kept_per_precursor'] = round(float(keep.sum(1).mean()), 2)
@@ -214,9 +234,9 @@ def main():
                                  for c in (0, 1, 2, 3)}
     print(json.dumps(res, indent=1))
     json.dump(dict(args=vars(o), log=log, test=res), open(os.path.join(o.out, 'result.json'), 'w'), indent=1)
-    meta = data.meta.iloc[te][['precursor_idx', 'sequence', 'charge']].reset_index(drop=True)
+    meta = data.meta.iloc[te][['precursor_idx', 'sequence', 'charge', 'source']].reset_index(drop=True)
     np.savez_compressed(os.path.join(o.out, 'test_predictions.npz'), precursor_idx=meta['precursor_idx'].values,
-                        p=pt, label=lt, ion_mz=data.mz[te])
+                        source=meta['source'].values.astype(str), p=pt, label=lt, ion_mz=data.mz[te])
 
 
 if __name__ == '__main__':

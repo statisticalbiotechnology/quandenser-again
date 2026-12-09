@@ -153,3 +153,26 @@ fragments, 44% of the other b/y ions, 12% of the a ions, losses and precursor
 ions, and 1.6% of the unexplained ions, which make up 6.1% of the ions kept.
 Those cleaned pseudo-spectra are what a DDA spectrum encoder could take as
 input.
+
+### Trained on all slices
+
+The same model trained on the patches of all eight slices (`patch_labels.py`
+on each, then `train_membership.py` with the eight label dirs): 928,227
+alphaDIA fragments, 168,792 other b/y ions (4.1% of the unannotated rows,
+against 0.5-0.8% for shifted ions per slice), 177,747 a ions, losses and
+precursor ions, and 3,808,101 unexplained. Precursors split by sequence
+63,540 / 7,982 / 7,957; 15 epochs take 67 min, at 10.8 GB peak RSS.
+
+| ions | model | model without m/z | MS1 correlation | m/z only |
+|---|---|---|---|---|
+| alphaDIA's fragments | 0.996 | 0.993 | 0.689 | 0.805 |
+| other b/y ions (not trained on) | 0.921 | 0.923 | 0.853 | 0.739 |
+| a ions, losses, precursor | 0.768 | 0.781 | 0.802 | 0.371 |
+
+Seven times the data raises the b/y row from 0.908 to 0.921 (on different
+test peptides), and m/z still adds nothing to it. The model gains over MS1
+correlation in every slice, by 0.07 (25-40 min: 0.893 against 0.820) to
+0.05 (85-100: 0.924 against 0.871). At p > 0.5 it keeps 12.5 ions per
+precursor: 93% of alphaDIA's fragments, 41% of the other b/y ions, 12% of
+the a ions, losses and precursor, and 1.1% of the unexplained ions, which
+make up 4.2% of the ions kept (5.6% without m/z).
